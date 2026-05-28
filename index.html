@@ -1,0 +1,174 @@
+<!DOCTYPE html> <!-- Declares the document format as modern HTML5 standard -->
+<html lang="en"> <!-- Root tag specifying English as the primary language -->
+<head> <!-- Document metadata and external references container -->
+  <meta charset="UTF-8"> <!-- Defining the character encoding to be standard UTF-8 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- Setting responsive layout scale parameters -->
+  <title>SAP Learning Journey Quiz Generator</title> <!-- App title for the web browser tab bar -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"> <!-- Preconnecting to Google Fonts domain for performance -->
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin> <!-- Securely preconnecting to Google Fonts assets host -->
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet"> <!-- Loading Outfit font family for modern UI typography -->
+  <!-- Linking external custom stylesheet file with cache buster -->
+  <link rel="stylesheet" href="style.css?v=1.0.2">
+</head> <!-- Terminating head configuration block -->
+<body class="light-mode"> <!-- Starting body with light mode style applied by default -->
+  <div class="glass-bg"></div> <!-- Floating decorative background layer for glassmorphism effect -->
+  <div class="container"> <!-- Main content structural container -->
+    <header class="app-header"> <!-- Header block for title and theme settings -->
+      <div class="logo-area"> <!-- Container for title text -->
+        <h1>SAP Learning Journey <span>Quiz Generator</span></h1> <!-- Main application header title -->
+      </div> <!-- Closing logo container -->
+      <div class="header-controls"> <!-- Container holding theme and sound controls -->
+        <div class="sound-controls"> <!-- Row container for sound mute and volume slider -->
+          <button id="muteToggle" class="icon-btn" title="Mute/Unmute Sounds">🔊</button> <!-- Sound mute/unmute toggle button -->
+          <input type="range" id="volumeSlider" min="0" max="1" step="0.1" value="0.5" class="volume-slider" title="Volume Control"> <!-- Slider input adjusting sound effect volume level -->
+        </div> <!-- Closing sound-controls container -->
+        <!-- Button element to toggle the application interface theme between light and dark mode -->
+        <button id="themeToggle" class="theme-btn">🌙 Toggle Dark Mode</button>
+      </div> <!-- Closing header-controls container -->
+    </header> <!-- Terminating header block -->
+    <main class="wizard-layout"> <!-- Center-focused container layout for the step-by-step flow -->
+      <aside id="outlineSidebar" class="outline-sidebar glass-panel hidden"> <!-- Sidebar panel for course syllabus outline, hidden initially -->
+        <h2 id="courseTitleHeader">Course Syllabus</h2> <!-- Dynamic syllabus title label -->
+        <div class="outline-controls"> <!-- Container element for selecting or deselecting all items -->
+          <button id="selectAllBtn" class="secondary-btn small-btn">Select All</button> <!-- Interactive button to check all checkbox options -->
+          <button id="deselectAllBtn" class="secondary-btn small-btn">Deselect All</button> <!-- Interactive button to uncheck all checkbox options -->
+        </div> <!-- Closing container div element -->
+        <div id="courseOutlineTree" class="outline-tree"></div> <!-- Tree view containing syllabus outline structure -->
+        <!-- Export actions wrapper container -->
+        <div class="export-actions">
+          <!-- Button to export course content as PDF -->
+          <button id="exportPdfBtn" class="secondary-btn small-btn">Export PDF</button>
+          <!-- Button to export course content as JSON -->
+          <button id="exportJsonBtn" class="secondary-btn small-btn">Export JSON</button>
+          <!-- Button to export course content as Text -->
+          <button id="exportTextBtn" class="secondary-btn small-btn">Export Text</button>
+        <!-- End of export actions container -->
+        </div>
+      </aside> <!-- Closing outline sidebar -->
+      <div id="wizardCard" class="wizard-card glass-panel"> <!-- Central glassmorphic card container for all steps -->
+        
+        <!-- Step 1: Input Course URL -->
+        <div id="step1" class="step-container"> <!-- Wrapper for wizard step 1 -->
+          <h2>Step 1: Load Course Outline</h2> <!-- Heading for step 1 -->
+          <p class="step-description">Enter an SAP Learning Journey course URL or slug to fetch its syllabus structure.</p> <!-- Step guide description -->
+          <div class="input-group"> <!-- Form input layout container -->
+            <label for="courseUrlInput">SAP Course URL or Slug</label> <!-- Input label element -->
+            <input type="text" id="courseUrlInput" placeholder="e.g., becoming-an-sap-btp-solution-architect"> <!-- Input field for course URL or slug -->
+          </div> <!-- Closing input layout container -->
+          <button id="loadOutlineBtn" class="primary-btn">Load Course Outline</button> <!-- Button to load course outline -->
+        </div> <!-- Closing step 1 container -->
+
+        <!-- Step 2: Configure Settings -->
+        <div id="step2" class="step-container hidden"> <!-- Wrapper for wizard step 2 (configure settings), hidden initially -->
+          <h2>Step 2: Configure Settings</h2> <!-- Heading for step 2 -->
+          <p class="step-description">Select content from the sidebar, then set up difficulty, questions count, and credentials.</p> <!-- Step guide description -->
+          <div class="row-group"> <!-- Side-by-side configurations row -->
+            <div class="input-group half"> <!-- Left side configuration group -->
+              <label for="difficulty">Difficulty</label> <!-- Difficulty selection label -->
+              <select id="difficulty"> <!-- Selector dropdown for quiz difficulty -->
+                <option value="Beginner">Beginner</option> <!-- Option tag for beginner level -->
+                <option value="Intermediate" selected>Intermediate</option> <!-- Option tag for intermediate level -->
+                <option value="Advanced">Advanced</option> <!-- Option tag for advanced level -->
+              </select> <!-- Closing dropdown select -->
+            </div> <!-- Closing half column -->
+            <div class="input-group half"> <!-- Right side configuration group -->
+              <label for="qCount">Questions</label> <!-- Question count input label -->
+              <input type="number" id="qCount" min="1" max="15" value="5"> <!-- Number field setting quiz question counts -->
+            </div> <!-- Closing half column -->
+          </div> <!-- Closing configurations row -->
+          <div class="input-group"> <!-- Form input layout container for the model selector -->
+            <label for="geminiModel">Gemini Model</label> <!-- Form label displaying model selector name to the user -->
+            <select id="geminiModel"> <!-- Dropdown element containing dynamic lists of Gemini models -->
+              <option value="">Loading models...</option> <!-- Default dynamic placeholder item displayed before models list is fetched -->
+            </select> <!-- Closing select dropdown list element -->
+          </div> <!-- Closing form input layout container -->
+          <div class="input-group"> <!-- Form input layout container -->
+            <label for="sapCookie">SAP Session Cookie (Optional)</label> <!-- Input label for SAP cookie -->
+            <input type="password" id="sapCookie" placeholder="Leave empty to use .env value"> <!-- Password input field for SAP cookie token -->
+            <p class="cookie-instructions">To obtain your session cookie, log in to SAP Learning, open DevTools (F12), navigate to Application -> Cookies, select learning.sap.com, and copy the value of <code>SAP_SESSION_COOKIE</code>.</p> <!-- Descriptive caption detailing how to extract session cookie from browser developer tools -->
+          </div> <!-- Closing input group -->
+          <div class="wizard-actions"> <!-- Layout container for navigation controls -->
+            <button id="backToStep1" class="secondary-btn">Back</button> <!-- Button to navigate back to step 1 course URL input -->
+            <button id="generateBtn" class="primary-btn">Generate Quiz</button> <!-- Button to generate quiz questions -->
+          </div> <!-- Closing navigation controls container -->
+        </div> <!-- Closing step 2 container -->
+
+        <!-- Step 3: Single Question Player -->
+        <div id="step3" class="step-container hidden"> <!-- Wrapper for wizard step 3 (quiz player), hidden initially -->
+          <div class="player-header"> <!-- Header row for the interactive quiz player -->
+            <!-- Header row top section containing indicators and focus button -->
+            <div class="player-header-top">
+              <!-- Text element displaying active question progress indicators -->
+              <span id="questionIndicator" class="question-indicator">1/5</span>
+              <!-- Button element to toggle distraction-free focus mode -->
+              <button id="focusToggleBtn" class="theme-btn focus-toggle-btn" title="Toggle Focus Mode">🎯 Focus Mode</button>
+            <!-- End of header row top section -->
+            </div>
+            <div class="progress-bar-container"> <!-- Progress track container -->
+              <div id="progressBarFill" class="progress-bar-fill" style="width: 20%;"></div> <!-- Animated indicator showing progress percentage -->
+            </div> <!-- Closing progress bar container -->
+          </div> <!-- Closing player header -->
+          <div id="activeQuestionCard" class="question-card"> <!-- Card container for active quiz question element -->
+            <!-- Dynamic quiz question and choices will be injected here -->
+          </div> <!-- Closing question card container -->
+          <div class="player-actions"> <!-- Layout container for player navigation controls -->
+            <button id="prevQuestionBtn" class="secondary-btn">Previous</button> <!-- Button to go to the previous question -->
+            <button id="quitQuizBtn" class="secondary-btn">Quit Quiz</button> <!-- Button to cancel the active quiz and return to generator -->
+            <button id="nextQuestionBtn" class="primary-btn">Next</button> <!-- Button to move to next question or finish -->
+          </div> <!-- Closing player actions container -->
+        </div> <!-- Closing step 3 container -->
+
+        <!-- Step 4: Score Summary Dashboard -->
+        <div id="step4" class="step-container hidden"> <!-- Wrapper for wizard step 4 (score summary), hidden initially -->
+          <div class="summary-header"> <!-- Header row for score dashboard card -->
+            <h2>Quiz Results</h2> <!-- Section title -->
+
+          </div> <!-- Closing summary header -->
+          <div class="score-dashboard"> <!-- Interactive dashboard metrics container -->
+            <div class="circular-progress"> <!-- Visual rating circle container -->
+              <div class="score-value"> <!-- Text container showing final score percentage -->
+                <span id="percentScore">0%</span> <!-- Large percentage value label -->
+              </div> <!-- Closing score value container -->
+            </div> <!-- Closing circular progress container -->
+            <div class="rating-info"> <!-- Rating evaluation text block -->
+              <div class="score-ratio-badge"> <!-- Pill badge showing correct answers ratio -->
+              <!-- Score label prefix text -->
+              Score: 
+              <!-- Fraction value container wrapper -->
+              <span>
+                <!-- Numerator indicating correct answers score -->
+                <span id="correctScore">0</span>
+                <!-- Division slash divider symbol -->
+                /
+                <!-- Denominator indicating total questions count -->
+                <span id="totalQuestionsCount">0</span>
+              <!-- Fraction value wrapper closing tag -->
+              </span>
+              <!-- Correct feedback status suffix text -->
+              Correct
+              </div> <!-- Closing score ratio badge -->
+              <h3 id="ratingTitle">Keep Learning!</h3> <!-- Evaluation title -->
+              <p id="ratingFeedback">Review your quiz details and try again to improve your score.</p> <!-- Performance guide message -->
+            </div> <!-- Closing rating info container -->
+          </div> <!-- Closing score dashboard container -->
+          <div id="quizReviewList" class="review-list"> <!-- Layout containing review questions and answers list -->
+            <!-- Dynamic review logs will be injected here -->
+          </div> <!-- Closing review list container -->
+          <div class="wizard-actions summary-footer"> <!-- Bottom navigation options -->
+            <button id="retakeQuizBtn" class="secondary-btn">Retake Quiz</button> <!-- Button to replay current generated quiz questions -->
+            <button id="startNewQuizBtn" class="primary-btn">Start New Quiz</button> <!-- Button to return to step 1 -->
+          </div> <!-- Closing bottom navigation container -->
+        </div> <!-- Closing step 4 container -->
+
+        <!-- Shared Loader / Status Indicator Box -->
+        <div id="statusContainer" class="status-box hidden"> <!-- Container displaying dynamic network messages and spinner -->
+          <!-- Dynamic statuses will be injected here -->
+        </div> <!-- Closing shared loader container -->
+
+      </div> <!-- Closing wizard card container -->
+    </main> <!-- Terminating main layout area -->
+  </div> <!-- Terminating main container div -->
+  <!-- Link to external custom Javascript controller file with cache buster -->
+  <script src="app.js?v=1.0.2"></script>
+</body> <!-- Terminating web page body tag -->
+</html> <!-- Terminating HTML root element tag -->
