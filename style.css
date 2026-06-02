@@ -418,7 +418,29 @@ textarea:focus, input:focus, select:focus { /* Highlighting inputs on user focus
   background: linear-gradient(90deg, var(--accent-start), var(--accent-end)); /* Applying colorful gradient fill */
   border-radius: 50px; /* Rounding fill edges */
   transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1); /* Smooth sizing transitions */
+  /* Apply infinite breathing animation */
+  animation: breathe 2s ease-in-out infinite;
 } /* Terminating progress-bar-fill styles block */
+/* Animation keyframes for the breathing effect */
+@keyframes breathe {
+  /* Start of breathing animation cycle */
+  0%, 100% {
+    /* Set opacity to 0.65 */
+    opacity: 0.65;
+    /* Soft glowing box shadow */
+    box-shadow: 0 0 4px var(--accent-start);
+  /* Closing bracket for start state */
+  }
+  /* Midpoint of breathing animation cycle */
+  50% {
+    /* Set opacity to 1 */
+    opacity: 1;
+    /* Bright glowing box shadow */
+    box-shadow: 0 0 12px var(--accent-end);
+  /* Closing bracket for mid state */
+  }
+/* Closing bracket for breathe keyframes */
+}
 .question-card { /* Container box for rendering the active interactive question */
   padding: 1.5rem 0; /* Vertical layout padding margins */
 } /* Terminating question-card styles block */
@@ -1245,4 +1267,24 @@ body.focus-mode-active .wizard-card {
   /* Extra deep shadow glow for premium dark appearance */
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
 /* Terminating focus-mode-active wizard-card block */
+}
+/* Style override for step 2 container to reduce gap spacing */
+#step2.step-container {
+  /* Reduce gap from 1.2rem to 0.75rem */
+  gap: 0.75rem;
+/* Closing bracket for step 2 container rules */
+}
+/* Style override for step 2 input groups to reduce gap spacing */
+#step2 .input-group {
+  /* Reduce gap from 0.6rem to 0.35rem */
+  gap: 0.35rem;
+/* Closing bracket for step 2 input groups rules */
+}
+/* Style override for step 2 cookie instructions to reduce margins and line height */
+#step2 .cookie-instructions {
+  /* Reduce top margin to bring instructions closer */
+  margin-top: 0.1rem;
+  /* Set compact line height */
+  line-height: 1.35;
+/* Closing bracket for step 2 cookie instructions rules */
 }

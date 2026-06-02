@@ -58,6 +58,9 @@ def clean_extracted_text(text_list):  # Function to combine, clean HTML, and for
     cleaned = re.sub(r"[\#\*\_]+", " ", cleaned)  # Stripping basic Markdown characters
     return cleaned.strip()  # Returning trimmed cleaned plaintext string
 def query_gemini(api_key, model, prompt_text, user_prompt_details):  # Function to call the Gemini API via HTTP request
+    thinking_level = None  # Variable to hold extracted thinking level
+    if "|" in model:  # Check if model string contains the encoded delimiter
+        model, thinking_level = model.split("|", 1)  # Split base model and thinking level string
     api_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"  # Constructing the full Gemini API endpoint
     schema = {  # Defining the target JSON structure for the generated questions
         "type": "OBJECT",  # Specifying root return type is an object
@@ -90,6 +93,8 @@ def query_gemini(api_key, model, prompt_text, user_prompt_details):  # Function 
             "responseSchema": schema  # Supplying the exact JSON Schema for validation
         }  # End generation config
     }  # End request payload
+    if thinking_level:  # If a thinking level was parsed
+        payload["generationConfig"]["thinkingConfig"] = {"thinkingLevel": thinking_level}  # Inject thinkingConfig object into payload
     headers = {"Content-Type": "application/json"}  # Defining JSON request headers
     req = urllib.request.Request(api_url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")  # Setting up the HTTP request
     try:  # Starting try block to catch HTTP generation errors
@@ -99,7 +104,12 @@ def query_gemini(api_key, model, prompt_text, user_prompt_details):  # Function 
             return json.loads(text_response)  # Parsing string response into a Python dictionary and returning it
     except urllib.error.HTTPError as he:  # Handling HTTP status code failures from Gemini API
         error_msg = he.read().decode("utf-8")  # Reading detailed server response error output
-        raise Exception(f"Gemini API HTTP Error {he.code}: {error_msg}")  # Raising customized API error message
+        try:
+            error_json = json.loads(error_msg)
+            readable_msg = error_json.get("error", {}).get("message", error_msg)
+            raise Exception(f"Gemini API HTTP Error {he.code}: {readable_msg}")
+        except Exception:
+            raise Exception(f"Gemini API HTTP Error {he.code}: {error_msg}")  # Raising customized API error message
     except Exception as e:  # Catching any other standard runtime exceptions
         raise Exception(f"Failed to query Gemini API: {str(e)}")  # Raising unified error message
 class QuizRequestHandler(BaseHTTPRequestHandler):  # Defining custom handler to route and respond to HTTP requests
@@ -118,25 +128,12 @@ class QuizRequestHandler(BaseHTTPRequestHandler):  # Defining custom handler to 
         elif path == "/celebration.webm":
             # Call serve_file helper with webm audio mime type
             self.serve_file("celebration.webm", "audio/webm")
-        elif path == "/api/models":  # Routing GET request for supported Gemini models list
-            self.send_response(200)  # Setting HTTP response status code to 200 (OK)
-            self.send_header("Content-Type", "application/json")  # Specifying JSON response format header
-            self.end_headers()  # Terminating response headers section
-            models = [  # Declaring list of supported Gemini models
-                {"id": "gemini-3.5-flash", "name": "Gemini 3.5 Flash (Default)"},  # Setting gemini-3.5-flash option
-                {"id": "gemini-3.1-pro-preview", "name": "Gemini 3.1 Pro (Preview)"},  # Setting gemini-3.1-pro-preview option
-                {"id": "gemini-3.1-flash-lite", "name": "Gemini 3.1 Flash-Lite (Stable)"},  # Setting gemini-3.1-flash-lite option
-                {"id": "gemini-3.1-flash-lite-preview", "name": "Gemini 3.1 Flash-Lite (Preview)"},  # Setting gemini-3.1-flash-lite-preview option
-                {"id": "gemini-3-flash-preview", "name": "Gemini 3 Flash (Preview)"},  # Setting gemini-3-flash-preview option
-                {"id": "gemini-2.5-flash", "name": "Gemini 2.5 Flash"},  # Setting gemini-2.5-flash option
-                {"id": "gemini-2.5-pro", "name": "Gemini 2.5 Pro"},  # Setting gemini-2.5-pro option
-            ]  # End of models list declaration
-            self.wfile.write(json.dumps({"success": True, "models": models}).encode("utf-8"))  # Serializing and writing the models list to browser client
         else:  # Matching any other unrecognized requests
             self.send_error(404, "File Not Found")  # Returning standard 404 error response
     def do_POST(self):  # Handling incoming HTTP POST requests
         # Isolating resource path from any query parameters
         path = self.path.split("?")[0]
+        print(f"DEBUG: do_POST called with path='{path}'", flush=True)
         if path == "/api/generate-quiz":  # Routing POST request for quiz creation
             content_length = int(self.headers.get("Content-Length", 0))  # Parsing request body length
             body = self.rfile.read(content_length)  # Reading post request raw body data
@@ -382,6 +379,65 @@ class QuizRequestHandler(BaseHTTPRequestHandler):  # Defining custom handler to 
                 }
                 # Serialize and write error response payload
                 self.wfile.write(json.dumps(error_payload).encode("utf-8"))
+        elif path == "/api/models":
+            # Parsing request body length
+            content_length = int(self.headers.get("Content-Length", 0))
+            # Reading post request raw body data
+            body = self.rfile.read(content_length)
+            # Try block to capture parsing and listing errors
+            try:
+                # Decoding and parsing post body from JSON format
+                params = json.loads(body.decode("utf-8"))
+                # Resolving Gemini API key value from parameters or environment
+                gemini_key = params.get("gemini_api_key", "").strip() or os.environ.get("GEMINI_API_KEY", "").strip()
+                # Check if key is missing
+                if not gemini_key:
+                    # Raising api key missing error
+                    raise Exception("Missing Gemini API Key. Provide it in .env or via UI.")
+                # Constructing the full Gemini models endpoint
+                api_url = f"https://generativelanguage.googleapis.com/v1beta/models?key={gemini_key}"
+                # Defining JSON request headers
+                headers = {"Content-Type": "application/json"}
+                # Setting up the HTTP request
+                req = urllib.request.Request(api_url, headers=headers, method="GET")
+                # Sending HTTP request and opening the connection response
+                with urllib.request.urlopen(req) as response:
+                    # Reading and parsing JSON response payload
+                    resp_data = json.loads(response.read().decode("utf-8"))
+                    # Navigating structure to get response models list
+                    raw_models = resp_data.get("models", [])
+                    # Declaring list to store processed Gemini models
+                    models = []
+                    # Iterating through each model in list
+                    for model in raw_models:
+                        # Extracting model name slug ID
+                        model_id = model.get("name", "").split("/")[-1]
+                        # Extracting display name label
+                        display_name = model.get("displayName", model_id)
+                        # Retrieve generation capabilities list
+                        supported_methods = model.get("supportedGenerationMethods", [])
+                        # Filter for text generation supported models
+                        if "generateContent" in supported_methods:
+                            # Let all text generation models pass without strict filtering
+                            models.append({"id": model_id, "name": display_name})
+                # Setting HTTP response status code to 200 (OK)
+                self.send_response(200)
+                # Specifying JSON response format header
+                self.send_header("Content-Type", "application/json")
+                # Terminating response headers section
+                self.end_headers()
+                # Serializing and writing the models list to browser client
+                self.wfile.write(json.dumps({"success": True, "models": models}).encode("utf-8"))
+            # Catching general errors during POST request processing
+            except Exception as ex:
+                # Setting HTTP status code to 500 (Internal Server Error)
+                self.send_response(500)
+                # Setting response header to JSON format
+                self.send_header("Content-Type", "application/json")
+                # Terminating headers section
+                self.end_headers()
+                # Writing error object to the response body
+                self.wfile.write(json.dumps({"success": False, "error": str(ex)}).encode("utf-8"))
         elif path == "/api/fetch-course-outline":  # Routing POST request for course outline loading
             content_length = int(self.headers.get("Content-Length", 0))  # Parsing request body length
             body = self.rfile.read(content_length)  # Reading post request raw body data

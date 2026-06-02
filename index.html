@@ -76,17 +76,35 @@
               <input type="number" id="qCount" min="1" max="15" value="5"> <!-- Number field setting quiz question counts -->
             </div> <!-- Closing half column -->
           </div> <!-- Closing configurations row -->
-          <div class="input-group"> <!-- Form input layout container for the model selector -->
-            <label for="geminiModel">Gemini Model</label> <!-- Form label displaying model selector name to the user -->
-            <select id="geminiModel"> <!-- Dropdown element containing dynamic lists of Gemini models -->
-              <option value="">Loading models...</option> <!-- Default dynamic placeholder item displayed before models list is fetched -->
-            </select> <!-- Closing select dropdown list element -->
-          </div> <!-- Closing form input layout container -->
-          <div class="input-group"> <!-- Form input layout container -->
-            <label for="sapCookie">SAP Session Cookie (Optional)</label> <!-- Input label for SAP cookie -->
-            <input type="password" id="sapCookie" placeholder="Leave empty to use .env value"> <!-- Password input field for SAP cookie token -->
-            <p class="cookie-instructions">To obtain your session cookie, log in to SAP Learning, open DevTools (F12), navigate to Application -> Cookies, select learning.sap.com, and copy the value of <code>SAP_SESSION_COOKIE</code>.</p> <!-- Descriptive caption detailing how to extract session cookie from browser developer tools -->
-          </div> <!-- Closing input group -->
+          <!-- Unified configuration group for Gemini Model and API Key -->
+          <div class="input-group">
+            <!-- Unified Label -->
+            <label>Gemini Configuration (<a href="https://aistudio.google.com/" target="_blank" style="color: var(--accent-start); text-decoration: underline;">Get Key</a>)</label>
+            
+            <!-- Mode 1: API Key Input -->
+            <div id="geminiKeyWrapper" style="display: flex; gap: 10px; align-items: stretch;">
+              <input type="password" id="geminiApiKey" placeholder="Enter API Key (or leave empty to use .env)" style="flex: 1;">
+              <button id="loadModelsBtn" type="button" class="secondary-btn" style="padding: 0 15px; margin: 0;">Load</button>
+            </div>
+
+            <!-- Mode 2: Model Selection -->
+            <div id="geminiModelWrapper" class="hidden" style="display: flex; gap: 10px; align-items: stretch;">
+              <select id="geminiModel" style="flex: 1;">
+                <option value="">Loading models...</option>
+              </select>
+              <button id="changeKeyBtn" type="button" class="secondary-btn" style="padding: 0 15px; margin: 0; background: transparent; border: 1px solid var(--border-color);">Change Key</button>
+            </div>
+          </div>
+          <!-- Form input layout container for the SAP Cookie -->
+          <div class="input-group">
+            <!-- Input label for SAP cookie -->
+            <label for="sapCookie">SAP Session Cookie (Optional)</label>
+            <!-- Password input field for SAP cookie token -->
+            <input type="password" id="sapCookie" placeholder="Leave empty to use .env value">
+            <!-- Descriptive caption detailing how to extract session cookie from browser developer tools -->
+            <p class="cookie-instructions">To obtain your session cookie, log in to SAP Learning, open DevTools (F12) -> Application -> Cookies, select learning.sap.com, and copy the value of <code>SAP_SESSION_COOKIE</code>.</p>
+          <!-- Closing input group -->
+          </div>
           <div class="wizard-actions"> <!-- Layout container for navigation controls -->
             <button id="backToStep1" class="secondary-btn">Back</button> <!-- Button to navigate back to step 1 course URL input -->
             <button id="generateBtn" class="primary-btn">Generate Quiz</button> <!-- Button to generate quiz questions -->

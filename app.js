@@ -80,6 +80,12 @@ const courseTitleHeader = document.getElementById("courseTitleHeader"); // Refer
 const sapCookie = document.getElementById("sapCookie"); // Reference to the SAP session cookie password entry field
 const difficulty = document.getElementById("difficulty"); // Reference to the difficulty configuration selector dropdown
 const geminiModel = document.getElementById("geminiModel"); // Reference to the Gemini model selection selector dropdown
+// Reference to the Gemini API key password entry field
+const geminiApiKey = document.getElementById("geminiApiKey");
+const geminiKeyWrapper = document.getElementById("geminiKeyWrapper"); // Reference to the API key input wrapper
+const geminiModelWrapper = document.getElementById("geminiModelWrapper"); // Reference to the model selection wrapper
+const loadModelsBtn = document.getElementById("loadModelsBtn"); // Reference to the button that loads models
+const changeKeyBtn = document.getElementById("changeKeyBtn"); // Reference to the button to revert to key input mode
 const qCount = document.getElementById("qCount"); // Reference to the questions count configuration number input
 const generateBtn = document.getElementById("generateBtn"); // Reference to the quiz generation trigger button
 const statusContainer = document.getElementById("statusContainer"); // Reference to the dynamic status container
@@ -309,6 +315,8 @@ function setConfigurationsDisabled(disabled) {
   qCount.disabled = disabled;
   // Set disabled state on Gemini model selector dropdown
   geminiModel.disabled = disabled;
+  // Set disabled state on Gemini API key input
+  geminiApiKey.disabled = disabled;
   // Set disabled state on SAP session cookie input
   sapCookie.disabled = disabled;
   // Set disabled state on back button control
@@ -397,6 +405,8 @@ generateBtn.addEventListener("click", async () => {
     count: parseInt(qCount.value, 10),
     // Injecting custom user-provided SAP cookie string
     sap_session_cookie: sapCookie.value,
+    // Injecting user-provided Gemini API Key
+    gemini_api_key: geminiApiKey.value,
     // Injecting selected Gemini model option
     gemini_model: geminiModel.value
   };
@@ -455,7 +465,30 @@ generateBtn.addEventListener("click", async () => {
 }); // Terminating generateBtn click event listener
 function showStatus(htmlContent, type) { // Helper function to display alerts in statusBox
   statusContainer.className = `status-box ${type}`; // Updating CSS styles depending on status class
-  statusContainer.innerHTML = htmlContent; // Updating inner HTML content with parameters text
+  
+  // If this is an error and the text is very long, truncate it and add an expand button
+  if (type === "error" && htmlContent.length > 150 && !htmlContent.includes('<div')) {
+    const shortText = htmlContent.substring(0, 100) + '...';
+    statusContainer.innerHTML = `
+      <div class="error-summary">${shortText}</div>
+      <div class="error-details hidden" style="margin-top: 10px; font-size: 0.9em; white-space: pre-wrap; word-break: break-word;">${htmlContent}</div>
+      <button class="expand-error-btn" style="margin-top: 10px; background: transparent; border: 1px solid currentColor; color: inherit; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.85em;">Show More</button>
+    `;
+    const btn = statusContainer.querySelector('.expand-error-btn');
+    const details = statusContainer.querySelector('.error-details');
+    btn.addEventListener('click', () => {
+      if (details.classList.contains('hidden')) {
+        details.classList.remove('hidden');
+        btn.textContent = 'Show Less';
+      } else {
+        details.classList.add('hidden');
+        btn.textContent = 'Show More';
+      }
+    });
+  } else {
+    statusContainer.innerHTML = htmlContent; // Updating inner HTML content with parameters text
+  }
+  
   statusContainer.classList.remove("hidden"); // Ensure status container is revealed
 } // Terminating showStatus helper function
 function initQuizPlayer(questions) { // Initializes player variables when starting the quiz
@@ -1195,24 +1228,112 @@ focusToggleBtn.addEventListener("click", () => {
   focusToggleBtn.textContent = isActive ? "🎯 Exit Focus" : "🎯 Focus Mode";
   // End of focusToggleBtn click handler callback
 });
-async function loadAvailableModels() { // Asynchronously fetches and displays the list of supported Gemini models
-  try { // Start try block to handle network errors during models loading
-    const response = await fetch("/api/models"); // Call local endpoint to retrieve available models
-    const data = await response.json(); // Deserialize JSON response data
-    if (data.success) { // If the fetch was successful
-      geminiModel.innerHTML = ""; // Clear existing options from the dropdown list
-      data.models.forEach((model) => { // Iterate through each available model option
-        const option = document.createElement("option"); // Create a new option DOM element
-        option.value = model.id; // Set the value attribute to the model identifier
-        option.textContent = model.name; // Set the option label display text
-        geminiModel.appendChild(option); // Add the option to the dropdown select list
-      }); // Terminate models iteration loop
-    } else { // Handle logical failures in models lookup
-      console.error("Failed to load models list:", data.error); // Log error message to browser developer console
-    } // End of success check
-  } catch (error) { // Catch network communication errors
-    console.error("Error fetching models:", error); // Log connection error details to console
-  } // End of try-catch block
-} // Terminating loadAvailableModels function
-loadAvailableModels(); // Load Gemini model list dynamically on startup
+// Asynchronously fetches and displays the list of supported Gemini models
+async function loadAvailableModels() {
+  // Construct the payload to send to the models route
+  const payload = {
+    // Inject the Gemini API key value from the UI field
+    gemini_api_key: geminiApiKey.value
+  };
+  
+  // Show loading state on button
+  if (loadModelsBtn) loadModelsBtn.textContent = "Loading...";
+
+  // Start try block to handle network errors during models loading
+  try {
+    // Send POST request to models endpoint with payload
+    const response = await fetch("/api/models", {
+      // Set post method
+      method: "POST",
+      // Set content type header to JSON
+      headers: { "Content-Type": "application/json" },
+      // Convert payload object to JSON string
+      body: JSON.stringify(payload)
+    });
+    // Deserialize JSON response data
+    const data = await response.json();
+    // If the fetch was successful
+    if (data.success && data.models.length > 0) {
+      // Clear existing options from the dropdown list
+      geminiModel.innerHTML = "";
+      // Hardcoded list of models matching the screenshot, using a pipe to encode thinking level
+      const hardcodedModels = [
+        { id: "gemini-3.5-flash|MEDIUM", name: "Gemini 3.5 Flash (Medium)" },
+        { id: "gemini-3.5-flash|HIGH", name: "Gemini 3.5 Flash (High)" },
+        { id: "gemini-3.5-flash|LOW", name: "Gemini 3.5 Flash (Low)" },
+        { id: "gemini-3.1-pro-preview|LOW", name: "Gemini 3.1 Pro (Low)" },
+        { id: "gemini-3.1-pro-preview|HIGH", name: "Gemini 3.1 Pro (High)" }
+      ];
+
+      // Iterate through each hardcoded model option
+      hardcodedModels.forEach((model) => {
+        // Create a new option DOM element
+        const option = document.createElement("option");
+        // Set the value attribute to the model identifier
+        option.value = model.id;
+        // Set the option label display text
+        option.textContent = model.name;
+        // Add the option to the dropdown select list
+        geminiModel.appendChild(option);
+      // Closing brace of models iteration loop
+      });
+      
+      // Swap UI mode to show model select
+      geminiKeyWrapper.classList.add("hidden");
+      geminiModelWrapper.classList.remove("hidden");
+      
+    // Handle logical failures in models lookup
+    } else {
+      // Clear existing options from the dropdown list
+      geminiModel.innerHTML = "";
+      // Create a placeholder option element
+      const option = document.createElement("option");
+      // Set empty string value
+      option.value = "";
+      // Set helper text prompting user to input API Key
+      option.textContent = data.error || "Failed to load models. Try again.";
+      // Append helper option to the select dropdown list
+      geminiModel.appendChild(option);
+      showStatus(data.error || "Failed to load models", "error");
+    // Closing brace of success check
+    }
+  // Catch network communication errors
+  } catch (error) {
+    // Clear existing options from the dropdown list
+    geminiModel.innerHTML = "";
+    // Create error helper option element
+    const option = document.createElement("option");
+    // Set empty string value
+    option.value = "";
+    // Set error helper label prompting user to input key
+    option.textContent = "Enter API Key to load models...";
+    // Append helper option to dropdown list
+    geminiModel.appendChild(option);
+    showStatus(`Failed to load models: ${error.message}`, "error");
+  // Closing brace of try-catch block
+  } finally {
+    // Restore loading button state
+    if (loadModelsBtn) loadModelsBtn.textContent = "Load";
+  }
+// Terminating loadAvailableModels function
+}
+
+// Bind click event listener to the load models button
+loadModelsBtn.addEventListener("click", () => {
+  loadAvailableModels();
+});
+
+// Bind change event listener to Gemini API key input to dynamically update model list (allow 'Enter' key submission implicitly)
+geminiApiKey.addEventListener("change", () => {
+  loadAvailableModels();
+});
+
+// Bind click event listener to the change key button
+changeKeyBtn.addEventListener("click", () => {
+  // Swap UI mode to show key input
+  geminiModelWrapper.classList.add("hidden");
+  geminiKeyWrapper.classList.remove("hidden");
+  // Optional: clear current models list
+  geminiModel.innerHTML = '<option value="">Loading models...</option>';
+});
 goToStep(1); // Initialize the application by loading step 1 screen on startup
